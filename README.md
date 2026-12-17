@@ -28,8 +28,8 @@ winget install --id Gyan.FFmpeg -e
 
 ## 安裝為 AI skill
 
-- [Gemini CLI](https://geminicli.com/docs/cli/skills/) 可執行 `gemini skills install https://github.com/nutcelvischen-jpg/astra-face-lab.git`，在會話中用 `/skills reload`、`/skills list` 確認。
-- Codex 可把整個專案資料夾改名為 `astra-face-lab`，放進 `~/.codex/skills/`。Antigravity 可放進 `~/.gemini/config/skills/`。確認該資料夾下一層直接是 `SKILL.md`，再開新會話。
+- 把整個專案資料夾改名為 `astra-face-lab`，依使用的工具放進 [Antigravity](https://codelabs.developers.google.com/getting-started-agy-ide) 的 `~/.gemini/config/skills/` 或 Codex 的 `~/.codex/skills/`。確認該資料夾下一層直接是 `SKILL.md`，再開新會話。
+- 初次使用 Gemini 的同學建議直接按下方 [Python API 教學](references/gemini.md) 操作，不需要 Gemini CLI。Google 已[停止舊版 CLI 的個人 Google 登入](https://developers.google.com/gemini-code-assist/docs/deprecations/code-assist-individuals?hl=en)。仍有相容環境者可用 [CLI 安裝指令](https://geminicli.com/docs/cli/skills/) `gemini skills install https://github.com/nutcelvischen-jpg/astra-face-lab.git`，再用 `/skills list` 確認。
 - 不使用代理也能直接執行腳本。主機上的 AI 助理可能會把對話和附件傳至雲端。若素材不得離開電腦，請只在本機執行腳本，勿把影音交給雲端助理。
 
 試著這樣問，並附上自己影片的本機路徑。
