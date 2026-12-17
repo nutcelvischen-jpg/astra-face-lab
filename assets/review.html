@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>ASTRA Face Lab</title>
+<style>
+:root{--ink:#112638;--secondary:#506371;--paper:#f3f5f3;--line:#d8e1e1;--teal:#00685c;--mint:#7bf3ce;--navy:#0f1c2c}
+*{box-sizing:border-box}body{margin:0;font:15px/1.6 "Segoe UI","Microsoft JhengHei",sans-serif;color:var(--ink);background:var(--paper)}
+main,header>div{max-width:1220px;margin:auto;padding:0 30px}header{background:var(--navy);color:white}
+header>div,.flex,.row,.toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header>div{height:58px}.brand{display:flex;align-items:center;gap:12px;letter-spacing:.12em;font-weight:750}.brand b{color:var(--mint);font-weight:500}
+small,.mono,time,.tag,button,select{font-family:Consolas,"Microsoft JhengHei",monospace;font-variant-numeric:tabular-nums}
+small,.tag{font-size:12px;letter-spacing:.07em;font-weight:650}header small{color:#abc5cf}
+h1,h2,p{margin:0}h1{font-size:clamp(22px,2.6vw,32px);line-height:1.35;overflow-wrap:anywhere}
+h2{font-size:18px;line-height:1.4}.lead{padding:26px 0 20px;display:flex;justify-content:space-between;align-items:end;gap:16px}
+.tag{display:block;color:var(--teal);margin-bottom:6px}.muted,.micro{color:var(--secondary)}.micro{font-size:13px}
+.lead .mono{white-space:nowrap}.panel{background:white;border:1px solid var(--line);border-radius:14px;overflow:hidden;min-width:0}
+.grid{display:grid;grid-template-columns:minmax(0,1.67fr) minmax(340px,1fr);gap:18px;align-items:start}
+.viewer{background:var(--navy);color:white;overflow:hidden;border-radius:14px}
+.stage{display:grid;place-items:center;min-height:160px;background:#08121e}.plane{position:relative;max-width:100%}
+img{display:block;width:100%;max-height:525px;object-fit:contain}.plane{width:100%}
+#box{position:absolute;box-shadow:0 0 0 1px #12283a80;border:2px solid var(--mint);border-radius:5px;pointer-events:none}
+.toolbar{font-size:14px;padding:13px 17px;flex-wrap:wrap}.toolbar .mono{color:var(--mint);font-size:17px}
+button,select{cursor:pointer;font-size:14px;font-weight:600;color:var(--ink);background:#fff;border:1px solid #bed0d3;border-radius:7px;padding:7px 12px}
+button:hover,select:hover{border-color:var(--teal);background:#edf7f6}
+:focus-visible{outline:3px solid #e8ae3c;outline-offset:2px}
+.dark{background:#23374a;color:white;border:1px solid #405465;padding:5px 11px}.dark:hover{background:#314760;border-color:#7793a7}
+button:disabled{opacity:.45;cursor:default}.track{padding:0 18px 16px}.track input{margin:0;accent-color:var(--mint);width:100%;cursor:pointer}.track .flex{color:#c6d9df;font-size:12px}
+.note{padding:18px 20px}.note h2{margin-bottom:8px}.note p{margin:5px 0}.question{border-top:1px solid var(--line);padding-top:10px;color:var(--teal);font-weight:600}
+.totals{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;border-bottom:1px solid var(--line);margin-bottom:16px;padding-bottom:14px}
+.totals b{display:block;font:600 26px/1.25 Consolas,monospace;color:var(--ink)}.totals span{font-size:13px;color:var(--secondary)}
+.pad{padding:20px}.bars{margin:12px 0 8px}.bar{display:grid;align-items:center;grid-template-columns:5em minmax(50px,1fr) 2.2em 3.7em;gap:9px;margin-top:8px;font-size:14px}
+.bar i{display:block;height:8px;border-radius:3px;background:#eaf0ef}.bar i b{display:block;height:100%;background:#0c8373;border-radius:3px}
+.bar .mono{text-align:right}.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chips span{color:var(--secondary);background:var(--paper);padding:3px 8px;border-radius:5px;font-size:13px}
+#sections{max-height:370px;overflow:auto;margin-top:12px}.segment{display:flex;width:100%;gap:12px;text-align:left;align-items:center;padding:10px 12px;margin-top:7px;border-color:#dfE6e5}
+.segment span:first-child{color:var(--teal);font-size:16px}.segment time{display:block;font-size:12px;color:var(--secondary);font-weight:400}
+.segment.active{background:#e4f5ef;border-color:#319880}.segment span{overflow-wrap:anywhere}
+.segment strong{word-break:break-word}.caption{font-size:13px;color:var(--secondary);margin-top:12px}.gutter{margin-top:16px}
+.caution{margin-top:18px;border-left:4px solid #ce933a;padding:14px 18px;background:#fff7e8;color:#594315}
+#result{color:var(--mint)}.work{margin:18px 0}.work .row{flex-wrap:wrap}textarea{display:block;width:100%;min-height:80px;resize:vertical;font:inherit;margin:12px 0;padding:10px;border:1px solid #b7c8cd;border-radius:8px}
+footer{font-size:13px;color:var(--secondary);padding:0 0 26px}label{cursor:pointer}
+@media(max-width:900px){main,header>div{padding:0 16px}.grid{grid-template-columns:1fr}.lead{align-items:start;flex-direction:column;gap:6px}.lead .mono{font-size:13px}.toolbar{gap:6px;padding:12px}.pad,.note{padding:16px}.brand{font-size:14px}.right{display:flex;flex-direction:column}.right .gutter{order:-1;margin:0 0 16px}}
+@media(max-width:500px){header small{font-size:10px}.brand{gap:7px}.toolbar .mono{font-size:15px}#hideLabel{font-size:12px}.toolbar{font-size:13px}.bar{gap:4px}.mono{font-size:13px}}
+</style>
+</head><body>
+<header><div><div class="brand"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="#7bf3ce" stroke-width="2.5"><path d="M3 11V3H11M21 3H29V11M29 21V29H21M11 29H3V21"/><circle cx="16" cy="16" r="4" fill="#7bf3ce"/></svg>ASTRA <b>FACE LAB</b></div><small>LOCAL &nbsp;/&nbsp; 影片觀察室</small></div></header>
+<main>
+<div class="lead"><div><span class="tag">表情分析　/　FRAME REVIEW</span><h1 id="title"></h1></div><div class="mono muted" id="meta"></div></div>
+<div class="grid">
+<div>
+<div class="viewer">
+<div class="toolbar"><span class="mono" id="time"></span><span id="result" aria-live="polite"></span><label id="hideLabel"><input id="blind" type="checkbox"> 隱藏模型標籤</label></div>
+<div class="stage"><div class="plane"><img id="still" alt="原片抽樣畫面"><div id="box"></div></div></div>
+<div class="toolbar"><button class="dark" id="prev">← 上一張</button><span id="counter"></span><button class="dark" id="next">下一張 →</button></div>
+<div class="track"><input id="slider" type="range" aria-label="瀏覽選段內的預覽畫面" min="0" value="0"><div class="flex"><time id="from"></time><span>選段內的預覽畫面</span><time id="to"></time></div></div>
+</div>
+<div class="panel note gutter"><span class="tag" id="range"></span><h2 id="scene"></h2><p id="notes"></p><p id="prompt" class="question"></p></div>
+</div>
+<div class="right">
+<div class="panel pad"><div class="row"><h2>樣本分布</h2><select id="scope" aria-label="統計範圍"><option value="all">全部選段</option><option value="one">當前選段</option></select></div>
+<div class="totals gutter"><span><b id="total"></b>抽樣畫面</span><span><b id="seen"></b>偵測到臉</span><span><b id="scored"></b>已分類</span></div>
+<div id="breakdown"><div class="micro">表情外觀類別　/　張數與占已分類畫面的比例</div><div class="bars" id="bars"></div></div>
+<div class="chips" id="chips"></div><p class="micro">最大臉可能是聆聽者。說話嘴形、側臉與眼鏡都可能影響分類。</p></div>
+<div class="panel pad gutter"><div class="row"><h2>選段索引</h2><small id="num" class="muted"></small></div><div id="sections"></div><p class="caption" id="explain"></p></div>
+</div>
+</div>
+<div class="caution"><strong>說謊機率無法由影片估計。</strong>　表情標籤只描述模型辨識的外觀。單張影像不能證明內心感受，指控也需要獨立證據。</div>
+<section class="panel pad work"><div class="row"><h2>課堂筆記　<span class="micro" id="at"></span></h2><button id="save">匯出筆記 ↓</button></div>
+<textarea id="memo" aria-label="當前畫面的觀察筆記" placeholder="先描述看見的動作，再寫另一種解釋。若要核實一句話，可以找哪一份紀錄？"></textarea>
+<div class="micro">每個預覽時間點都能留下筆記。筆記只保留在本頁記憶體，關閉前請匯出。<span id="saved"></span></div></section>
+<footer>OpenCV Zoo · YuNet + Progressive Teacher　｜　人工觀察與查證題來自選段筆記。精確抽樣資料見 samples.csv。</footer>
+</main>
+<script id="data" type="application/json">__ASTRA_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), d=JSON.parse($("data").textContent);
+const keys=Object.keys(d.stills).map(Number).sort((a,b)=>a-b), rows=keys.map(i=>d.samples[i]);
+const pad=n=>String(n).padStart(2,"0"), clock=x=>{let c=Math.round(x*100);return pad(Math.floor(c/6000))+":"+pad(Math.floor(c/100)%60)+"."+pad(c%100)};
+function set(id,text){$(id).textContent=text}
+function add(parent,tag,txt,cls){const el=document.createElement(tag);el.textContent=txt;if(cls)el.className=cls;parent.append(el);return el}
+let at=0,notes=new Map();
+document.title=d.title+" · ASTRA Face Lab";
+set("title",d.title);set("meta",clock(d.duration)+"　/　"+d.sample_fps+" fps 抽樣");
+set("from",clock(rows[0].t));set("to",clock(rows[rows.length-1].t));
+$("slider").max=keys.length-1;set("num",pad(d.windows.length)+" 段");
+set("explain","內嵌 "+rows.length+" 張預覽。拖曳時會跳過未選取的時段。");
+const buttons=d.windows.map((w,i)=>{
+  let btn=add($("sections"),"button","","segment");add(btn,"span",pad(i+1));let s=add(btn,"span","");
+  add(s,"strong",w.title);add(s,"time",clock(w.start)+" – "+clock(w.end)+"　·　"+w.summary.total+" 張");
+  btn.onclick=()=>show(rows.findIndex(r=>r.window===i+1));return btn;
+});
+function stats(){
+ const g=$("scope").value==="all"?d.summary:d.windows[rows[at].window-1].summary;
+ set("total",g.total);set("seen",g.detected);set("scored",g.scored);
+ $("breakdown").hidden=$("blind").checked;
+ $("bars").replaceChildren();$("chips").replaceChildren();
+ if(!g.scored)set("bars","沒有可分類畫面");
+ for(const [label,n] of Object.entries(g.classes).sort((a,b)=>b[1]-a[1])){
+   let pct=100*n/g.scored, line=add($("bars"),"div","","bar");add(line,"span",d.zh[label]).title=label;
+   add(add(line,"i",""),"b","").style.width=pct+"%";add(line,"span",n,"mono");add(line,"span",pct.toFixed(1)+"%","mono");
+ }
+ for(const [status,n] of Object.entries(g.status))if(status!=="ok")add($("chips"),"span",d.reasons[status]+" "+n+" 張");
+}
+function place(){
+ const b=rows[at].box,img=$("still"),box=$("box");box.hidden=!b||!img.naturalWidth;if(box.hidden)return;
+ const k=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
+ const w=k*img.naturalWidth,h=k*img.naturalHeight;
+ Object.assign(box.style,{left:((img.clientWidth-w)/2+w*b[0])+"px",top:((img.clientHeight-h)/2+h*b[1])+"px",width:w*b[2]+"px",height:h*b[3]+"px"});
+}
+$("still").onload=place;window.addEventListener("resize",place);
+function show(i){
+ at=Math.max(0,Math.min(i,keys.length-1));const row=rows[at],w=d.windows[row.window-1];
+ $("still").src="data:image/jpeg;base64,"+d.stills[keys[at]];$("slider").value=at;
+ set("time",clock(row.t));set("at",clock(row.t));set("counter",(at+1)+" / "+rows.length);
+ $("prev").disabled=at===0;$("next").disabled=at===keys.length-1;
+ set("result",$("blind").checked?"先自行觀察":row.label?d.zh[row.label]+" · "+row.label:d.reasons[row.status]);
+ set("range","選段 "+pad(row.window)+"　/　"+clock(w.start)+" – "+clock(w.end));
+ set("scene",w.title);set("notes",w.note?"人工觀察　"+w.note:"對照相鄰畫面，記下嘴角、眉眼或頭部方向的變化。");
+ set("prompt",w.check?"查證題　"+w.check:"發言者是否在畫面內？這段影片以外，還需要什麼證據？");
+ $("memo").value=notes.get(at)||"";buttons.forEach((b,j)=>{b.classList.toggle("active",j===row.window-1);b.setAttribute("aria-pressed",String(j===row.window-1))});stats();
+}
+$("memo").oninput=()=>{const v=$("memo").value;if(v.trim())notes.set(at,v);else notes.delete(at);set("saved"," 已記錄 "+notes.size+" 筆。")};
+$("prev").onclick=()=>show(at-1);$("next").onclick=()=>show(at+1);
+$("blind").onchange=()=>show(at);$("scope").onchange=stats;$("slider").oninput=e=>show(Number(e.target.value));
+document.addEventListener("keydown",e=>{if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;if(e.key==="ArrowLeft")show(at-1);if(e.key==="ArrowRight")show(at+1)});
+$("save").onclick=()=>{
+ if(!notes.size){set("saved"," 請先寫下觀察。");$("memo").focus();return}
+ const data=Array.from(notes).sort((a,b)=>a[0]-b[0]).map(([i,n])=>clock(rows[i].t)+"  "+d.windows[rows[i].window-1].title+"\n"+n);
+ const url=URL.createObjectURL(new Blob([d.title+"\n\n"+data.join("\n\n")],{type:"text/plain;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="face-lab-notes.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};show(0);
+</script></body></html>

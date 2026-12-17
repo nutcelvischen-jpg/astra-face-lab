@@ -1,0 +1,4 @@
+interface:
+  display_name: "ASTRA Face Lab"
+  short_description: "Review facial expressions and evidence in video"
+  default_prompt: "Use $astra-face-lab to analyse this clip and build a timeline of visible expressions and claims to check."

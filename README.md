@@ -1,0 +1,71 @@
+# ASTRA Face Lab　影片表情觀察室
+
+用一段訪談練習觀察臉部動作、檢查模型的表情標籤，再找證據核對發言內容。適合大學課堂、媒體識讀與多模態 AI 實作。繁體中文報告可離線開啟。
+
+**[下載學生版 ZIP](https://github.com/nutcelvischen-jpg/astra-face-lab/archive/refs/heads/main.zip)**　·　[Gemini 操作](references/gemini.md)　·　[抽樣與分類方法](references/method.md)　·　[Skill 入口](SKILL.md)
+
+| 使用方式 | 取得的結果 | 影片送往何處 |
+| --- | --- | --- |
+| 本機分析 | 臉框、七種表情外觀標籤、互動時間軸、可匯出筆記的練習頁與 CSV | 留在本機，初次安裝下載套件與模型 |
+| 本機分析加上 `--annotate` | 另產生有時間碼與原音的標註 MP4 | 留在本機 |
+| Gemini 預覽 | 檢查指定範圍、幀數與傳輸大小 | 留在本機 |
+| Gemini 3.5 Flash-Lite 加上 `--send` | 時間碼、可見動作與口述內容查證題 | 傳送所選時段的壓縮影音給 Google，可能計費 |
+
+**表情無法推算說謊機率。** 類別百分比指的是已分類畫面中各標籤的占比。畫面中有人張嘴可能只是在發音。請勿以此判斷當事人的情緒、誠信或意圖。[表情研究回顧](https://pubmed.ncbi.nlm.nih.gov/31313636/) · [非語言線索與測謊研究回顧](https://doi.org/10.1146/annurev-psych-010418-103135)
+
+## Windows 快速開始
+
+1. 安裝 Python 3.11（含 Python Launcher、pip 與 Tk）及含 FFprobe 的 FFmpeg。可在 PowerShell 執行下方安裝指令。若已安裝，直接檢查版本。
+2. 解壓縮 ZIP 到可寫入的資料夾。雙擊 **Start-Windows.cmd** 選擇一支有權使用的本機影片。也可以把影片拖到這個檔案。
+3. 第一次會在專案內建立 `.venv`、安裝 NumPy 與 OpenCV，再下載約 5 MB 的模型。完成後會開啟互動報告。結果存放在影片旁的 `ASTRA-日期時間` 資料夾，預設分析全片。想限定人物入鏡時段或產出 MP4，請用下方進階指令。
+
+```powershell
+winget install --id Python.Python.3.11 -e
+winget install --id Gyan.FFmpeg -e
+```
+
+安裝後重開終端機，確認 `py -3.11 --version`、`ffmpeg -version`、`ffprobe -version` 都能執行。Windows、macOS 或 Linux 也可以直接用 Python 執行下方腳本。
+
+## 安裝為 AI skill
+
+- [Gemini CLI](https://geminicli.com/docs/cli/skills/) 可執行 `gemini skills install https://github.com/nutcelvischen-jpg/astra-face-lab.git`，在會話中用 `/skills reload`、`/skills list` 確認。
+- Codex 可把整個專案資料夾改名為 `astra-face-lab`，放進 `~/.codex/skills/`。Antigravity 可放進 `~/.gemini/config/skills/`。確認該資料夾下一層直接是 `SKILL.md`，再開新會話。
+- 不使用代理也能直接執行腳本。主機上的 AI 助理可能會把對話和附件傳至雲端。若素材不得離開電腦，請只在本機執行腳本，勿把影音交給雲端助理。
+
+試著這樣問，並附上自己影片的本機路徑。
+
+> 請用 astra-face-lab 分析這支訪談。先分辨提問者與回答者，只統計回答者入鏡的片段。輸出可回看的表情分類、標註影片和三個查證問題。Gemini 只做預覽，不要送出。
+
+## 指定時間與產出影片
+
+在解壓後的專案根目錄開啟 PowerShell，將影片路徑換成自己的檔案。
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$video = "D:\class\interview.mp4"
+.\.venv\Scripts\python.exe scripts/face_lab.py $video --out "../review-01" --annotate
+```
+
+若只看特定時段，複製並修改 [windows.example.json](references/windows.example.json)，再加上 `--windows "../windows.json"`，每次使用新的輸出資料夾。時段以原片秒數計算。選段外的畫面仍會出現在標註影片中，**分享前請留意全片內容**。macOS 或 Linux 使用 `python3.11 -m venv .venv`，再以 `.venv/bin/python` 代替上述執行檔。
+
+- `dashboard.html` 可直接開啟。勾選「隱藏模型標籤」，按左右鍵逐張檢視，寫下觀察後匯出筆記。
+- `report.md` 及 `samples.csv` 可交叉核對分類分母、未分類原因及時間點。完整數據在 `analysis.json`。
+- `annotated.mp4` 只在加上 `--annotate` 時產生。後續也能用 `python scripts/annotate.py VIDEO --out OUTPUT_DIR` 補做。
+- 進行小組練習時，先各自記下三個可見動作，再比較模型標籤。哪一個可能受發音或鏡頭角度影響？選一句可查證的話，附上獨立資料來源以及仍無法判斷的部分。
+
+## 選用 Gemini
+
+[Gemini 教學](references/gemini.md)包含金鑰與實際傳送方式。只做預覽不需金鑰或 Google SDK。以下指令預覽前 60 秒，**不會套用本機選段**。
+
+```powershell
+py -3.11 scripts/gemini_review.py $video --out "../preview-01" --duration 60
+```
+
+[Google 的 API 條款](https://ai.google.dev/gemini-api/terms)規定適用年齡與資料用途。雲端操作供符合規範的成年使用者使用，未成年班級請只用本機分析。免費服務請勿送出個資、機密或敏感資料。用經授權、無可識別個資的練習影片，自己保管金鑰。
+
+## 驗證與來源
+
+在已安裝套件的環境執行 `python -m unittest discover -s tests -v`。測試使用合成影片及模擬 API 回應，不會呼叫付費模型。模型及其授權連結列於[方法文件](references/method.md)。
+
+此專案延續 [ASTRA Sports Forensics](https://github.com/nutcelvischen-jpg/astra-sports-forensics) 的時間碼、影片標註與互動報告工作方式。程式沒有綁定特定人物或特定影片，也未附新聞素材、API 金鑰或臉部樣本。
