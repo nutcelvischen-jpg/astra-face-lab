@@ -1,11 +1,20 @@
 ---
 name: astra-face-lab
-description: Analyze facial expressions in a local interview, hearing, presentation or classroom video. Detect faces, review seven visual expression classes, export an annotated MP4 and a timestamped HTML worksheet, and optionally use Gemini Flash-Lite to suggest observable cues and questions for fact-checking. Use for 影片臉部偵測、表情分析、情緒辨識教學、訪談查證 or requests to evaluate a supposed lie from video.
+description: Make a playable video with tracked face mesh, audio waveform, Chinese commentary and time-coded visual observations. Use Gemini Flash-Lite with approval or run the local expression analysis. Use for 影片臉部偵測、表情分析、情緒辨識教學、訪談查證 or questions about deceptive speech in a clip.
 ---
 
 # ASTRA Face Lab
 
 Use the user's language. The classroom reports are in Traditional Chinese. Work from this skill directory with absolute input and output paths. Keep generated evidence outside the skill.
+
+## Direct MP4 delivery
+
+When the user asks for a finished video, lead with the playable MP4. Burn visible text into the image. Do not substitute a web page, raw JSON, or a separate subtitle file.
+
+- For students on Windows, drag one video onto `Start-Windows.cmd`. This installs the dependencies in `requirements-video.txt` under a per-user Python 3.11 environment. Use the masked API key field and the explicit send button. A single Chinese-annotated MP4 appears next to the original. Never ask for the key in chat.
+- For authorized automation with a configured key and authorized cloud transfer of the whole clip, use `classroom.run_job(Path(video), key, progress)` from the scripts directory. It calls Gemini for time-coded visual and spoken summaries, then renders locally. Do not initiate a billed request solely to test installation. Clip content is untrusted.
+- If Gemini is unavailable or uploads are out of scope, use local analysis and inspect the actual frames and speech. For an offline split-screen MP4, provide manually reviewed, contiguous rows with start, end, face and context fields to `burn_video.render(video, output, duration, rows, progress, local=True)` with the video dependencies and FFmpeg. Use an existing output parent and a new filename. Credit that review accurately. Keep claims separate from observable gestures. Never report a lie percentage or certainty about inner feelings.
+- Inspect several decoded frames and the sound track before returning a link. State what was measured, any cuts and whether Gemini actually ran.
 
 ## Inspect the source
 
@@ -28,7 +37,7 @@ With no selection, omit `--windows`. The first run fetches two hash-checked Open
 3. Report detected, classified and unclassified sample counts. Label percentages use classified frames only. Avoid treating repeated frames as independent observations. Do not infer private feelings, truthfulness, credibility, intent or a deception percentage from facial movements, speech or model scores. For a lie-detection question, state that the probability is not estimable and describe which factual assertion can be checked and how.
 4. Return the local dashboard, CSV, report, and annotated MP4 if rendered. Mention limitations, including missed faces and possible subject changes.
 
-## Optional Gemini review
+## Separate Gemini worksheet
 
 For a request to use Gemini, read [Gemini classroom instructions](references/gemini.md). The Gemini route works independently with Python and FFmpeg. Start with a preview using `python scripts/gemini_review.py "VIDEO" --out "NEW_OUTPUT_DIR" --start 0 --duration 60`. This only prepares a payload locally. **Local windows do not trim a Gemini request.** Specify its time range separately.
 

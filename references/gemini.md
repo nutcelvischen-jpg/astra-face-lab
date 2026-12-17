@@ -1,5 +1,7 @@
 # 用 Gemini 整理影片觀察與查證問題
 
+**要取得可直接播放的 MP4，請把影片拖到 `Start-Windows.cmd`。** 輸入自己的金鑰並按下「用 Gemini 分析並輸出 MP4」。完成後點「播放 MP4」。影片中的文字已直接合成到畫面。此模式會傳送整部影片的壓縮影音，每段最長 240 秒，依片長分成多次請求。下面的指令只用來另做分析表或預覽傳輸大小。
+
 預設使用 [Gemini 3.5 Flash-Lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite)。這個步驟獨立於本機分析。你可以只用 Python 3.11、FFmpeg 和 FFprobe 執行，無須安裝 Google SDK。
 
 ## 先確認適用對象

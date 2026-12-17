@@ -1,56 +1,284 @@
-"""Launcher for people who prefer selecting a file to using the command line."""
-import argparse
-from datetime import datetime
+"""Select a video, send one authorized analysis job and deliver one playable MP4."""
 import os
 from pathlib import Path
-import shutil
+import queue
 import subprocess
 import sys
-import venv
+import tempfile
+import threading
+import tkinter as tk
+from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
-ROOT = Path(__file__).resolve().parents[1]
+from burn_video import check_tools, render
+from gemini_timeline import analyze, MODEL
+from video_tools import ensure_tools
+
+INK, TEAL, MUTED, PAPER = "#11283A", "#006C61", "#536876", "#F4F7F6"
+FONT = "Microsoft JhengHei UI" if os.name == "nt" else "TkDefaultFont"
+KEY_URL = "https://aistudio.google.com/api-keys"
+
+
+def next_output(video):
+    stem = video.stem[:100] + "_中文分析"
+    output = video.with_name(stem + ".mp4")
+    number = 2
+    while output.exists():
+        output = video.with_name(f"{stem}_{number}.mp4")
+        number += 1
+    return output
+
+
+def run_job(video, key, progress):
+    if not video.is_file():
+        raise ValueError("找不到原始影片，請重新選擇。")
+    if not key or not key.isascii() or not key.isprintable() or " " in key:
+        raise ValueError("請輸入有效的 Gemini API 金鑰。")
+    # Detect a read-only destination before any billable requests.
+    try:
+        with tempfile.TemporaryFile(dir=video.parent):
+            pass
+    except OSError:
+        raise ValueError("影片所在資料夾無法寫入。請先把影片複製到可寫入的資料夾。") from None
+    progress("正在檢查影片處理工具…")
+    ensure_tools(progress)
+    check_tools()
+    duration, rows = analyze(video, key, progress)
+    progress("正在把中文分析印到影片上…")
+    return render(video, next_output(video), duration, rows, progress)
+
+
+def enable_drop(root, receive):
+    """Accept .exe and Explorer window drops without a Tcl extension on Windows."""
+    if os.name != "nt":
+        return None
+    import ctypes as c
+    from ctypes import wintypes as w
+    control = c.WinDLL("comctl32")
+    shell = c.WinDLL("shell32")
+    user = c.WinDLL("user32")
+    callback_type = c.WINFUNCTYPE(w.LPARAM, w.HWND, w.UINT, w.WPARAM, w.LPARAM, w.WPARAM, w.WPARAM)
+    user.GetParent.argtypes, user.GetParent.restype = [w.HWND], w.HWND
+    shell.DragAcceptFiles.argtypes = [w.HWND, w.BOOL]
+    shell.DragQueryFileW.argtypes = [w.HANDLE, w.UINT, w.LPWSTR, w.UINT]
+    shell.DragQueryFileW.restype = w.UINT
+    shell.DragFinish.argtypes = [w.HANDLE]
+    control.SetWindowSubclass.argtypes = [w.HWND, callback_type, w.WPARAM, w.WPARAM]
+    control.DefSubclassProc.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    control.DefSubclassProc.restype = w.LPARAM
+
+    @callback_type
+    def on_message(hwnd, msg, handle, param, subclass, ref):
+        if msg != 0x0233:  # WM_DROPFILES
+            return control.DefSubclassProc(hwnd, msg, handle, param)
+        try:
+            if shell.DragQueryFileW(handle, 0xFFFFFFFF, None, 0) == 1:
+                size = shell.DragQueryFileW(handle, 0, None, 0) + 1
+                buf = c.create_unicode_buffer(size)
+                shell.DragQueryFileW(handle, 0, buf, size)
+                root.after_idle(receive, buf.value)
+            else:
+                root.after_idle(receive, None)
+        finally:
+            shell.DragFinish(handle)
+        return 0
+
+    root.update_idletasks()
+    hwnd = user.GetParent(root.winfo_id()) or root.winfo_id()
+    if control.SetWindowSubclass(hwnd, on_message, 1, 0):
+        shell.DragAcceptFiles(hwnd, True)
+        return on_message  # Retain the ctypes callback for the lifetime of the window.
+    return None
+
+
+class App:
+    def __init__(self, root, path=None):
+        self.root = root
+        self.video = self.output = None
+        self.busy = False
+        self.events = queue.Queue()
+        self.env_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        root.title("ASTRA 影片分析")
+        root.configure(bg=PAPER)
+        root.protocol("WM_DELETE_WINDOW", self.close)
+        root.resizable(True, False)
+
+        def text(parent, title, size=10, color=INK, bold=False, **kwargs):
+            return tk.Label(parent, text=title, bg=parent["bg"], fg=color, justify="left", anchor="w",
+                            font=(FONT, size, "bold" if bold else "normal"), **kwargs)
+
+        def button(parent, title, func, bg="white", fg=TEAL, **kwargs):
+            return tk.Button(parent, text=title, command=func, bg=bg, fg=fg, bd=0, padx=12, pady=7,
+                             relief="flat", cursor="hand2", font=(FONT, 11, "bold"),
+                             activebackground="#BCE9DF", activeforeground=INK, **kwargs)
+
+        top = tk.Frame(root, bg=INK, padx=24, pady=16)
+        top.pack(fill="x")
+        text(top, "ASTRA   /   影片分析", 15, "white", True).pack(side="left")
+        text(top, MODEL, 10, "#85EBD3").pack(side="right")
+        body = tk.Frame(root, bg=PAPER, padx=24, pady=17)
+        body.pack(fill="both", expand=True)
+        text(body, "選一支影片，輸出含中文分析的 MP4", 15, bold=True).pack(fill="x")
+        text(body, "保留原音。表情動作和內容摘要會直接出現在畫面上。", color=MUTED).pack(fill="x", pady=(3, 13))
+        panel = tk.Frame(body, bg="white", padx=12, pady=12, highlightthickness=1, highlightbackground="#B1C9C5")
+        panel.pack(fill="x")
+        self.pick = button(panel, "選擇影片", self.choose, "#DDF3ED")
+        self.pick.pack(side="right", padx=(10, 0))
+        self.filename = text(panel, "請選擇影片", 11, bold=True)
+        self.filename.pack(fill="x")
+        text(panel, "成品存放在原片旁，檔名加上「_中文分析」", 9, MUTED).pack(fill="x")
+
+        keyrow = tk.Frame(body, bg=PAPER)
+        keyrow.pack(fill="x", pady=(13, 3))
+        text(keyrow, "Gemini API 金鑰", 11, bold=True).pack(side="left")
+        link = text(keyrow, "前往 Google AI Studio 取得金鑰 ↗", 10, TEAL, cursor="hand2")
+        link.pack(side="right")
+        link.bind("<Button-1>", lambda event: webbrowser.open(KEY_URL))
+        self.key = tk.Entry(body, show="●", font=(FONT, 11), relief="flat", fg=INK, bg="white",
+                            highlightthickness=1, highlightbackground="#B1C9C5", highlightcolor=TEAL)
+        self.key.pack(fill="x", ipady=6)
+        hint = "已偵測到環境金鑰，留空即可使用。" if self.env_key else "金鑰僅供本次使用，關閉後不留存。"
+        text(body, hint, 9, MUTED).pack(fill="x", pady=(4, 10))
+        text(body, "限年滿 18 歲且有權上傳者。按下分析後，壓縮影音會送往 Google，可能計費。", 10).pack(fill="x")
+        text(body, "免費 API 請勿傳送個資或機密。首次下載 MediaPipe 臉部模型約 3.6 MB。", 9, MUTED).pack(fill="x")
+        text(body, "Windows x64 缺少 FFmpeg 時，程式會自動下載約 120 MB 的影音工具。", 9, MUTED).pack(fill="x")
+        self.start = button(body, "用 Gemini 分析並輸出 MP4", self.submit, TEAL, "white")
+        self.start.pack(fill="x", pady=(14, 12), ipady=3)
+        self.bar = ttk.Progressbar(body, mode="indeterminate", length=400)
+        self.bar.pack(fill="x")
+        self.status = text(body, "選好影片並輸入金鑰後即可開始。", 10, MUTED, wraplength=555)
+        self.status.pack(fill="x", pady=(6, 0))
+        self.actions = tk.Frame(body, bg=PAPER)
+        button(self.actions, "播放 MP4", lambda: self.open_result(False), TEAL, "white").pack(side="left")
+        button(self.actions, "開啟資料夾", lambda: self.open_result(True)).pack(side="left", padx=8)
+        self.drop_handler = None
+        try:
+            self.drop_handler = enable_drop(root, self.select)
+        except (AttributeError, OSError, tk.TclError):
+            pass  # File picker and dropping onto the launcher still work.
+        if self.drop_handler:
+            self.filename.configure(text="拖放一支影片到這裡")
+        root.minsize(max(600, root.winfo_reqwidth()), 1)
+        if path is not None:
+            self.select(path)
+
+    def choose(self):
+        path = filedialog.askopenfilename(parent=self.root, title="選擇影片",
+                                          filetypes=[("影片", "*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.mts"), ("全部", "*")])
+        if path:
+            self.select(path)
+
+    def select(self, path):
+        if self.busy:
+            return
+        if not path or not Path(path).is_file():
+            self.status.configure(text="請一次選擇一支本機影片。", fg="#A73821")
+            return
+        self.video = Path(path).resolve()
+        self.output = None
+        self.actions.pack_forget()
+        name = self.video.name
+        self.filename.configure(text=name if len(name) <= 34 else name[:17] + "…" + name[-15:])
+        self.status.configure(text="影片已選好。按下分析即可開始。", fg=TEAL)
+        self.bar.configure(value=0)
+        if not self.env_key:
+            self.key.focus_set()
+
+    def submit(self):
+        if self.busy:
+            return
+        if not self.video:
+            self.choose()
+            return
+        key = self.key.get().strip() or self.env_key
+        if not key:
+            self.status.configure(text="請貼上 Gemini API 金鑰。影片尚未傳送。", fg="#A73821")
+            self.key.focus_set()
+            return
+        self.busy = True
+        self.actions.pack_forget()
+        for widget in (self.key, self.pick, self.start):
+            widget.configure(state="disabled")
+        self.start.configure(text="正在處理影片，請稍候…")
+        self.status.configure(text="正在準備影片…", fg=TEAL)
+        self.bar.configure(mode="indeterminate", value=0)
+        self.bar.start(14)
+        threading.Thread(target=self.work, args=(self.video, key), daemon=True).start()
+        self.root.after(100, self.update_progress)
+
+    def work(self, video, key):
+        def show(msg):
+            self.events.put(("progress", str(msg).replace(key, "•••")))
+        try:
+            output = run_job(video, key, show)
+        except (ValueError, RuntimeError) as exc:
+            self.events.put(("error", str(exc).replace(key, "•••")[:260]))
+        except (OSError, subprocess.SubprocessError):
+            self.events.put(("error", "無法處理影片。請確認檔案可播放、資料夾可寫入，且有足夠磁碟空間。"))
+        except Exception:
+            self.events.put(("error", "分析未完成。請確認影片格式和網路連線，並先查閱 API 用量再重試。"))
+        else:
+            self.events.put(("done", output))
+
+    def update_progress(self):
+        while self.busy:
+            try:
+                tag, value = self.events.get_nowait()
+            except queue.Empty:
+                self.root.after(100, self.update_progress)
+                return
+            if tag == "progress":
+                self.status.configure(text=value)
+                continue
+            self.busy = False
+            self.bar.stop()
+            for widget in (self.key, self.pick, self.start):
+                widget.configure(state="normal")
+            self.start.configure(text="用 Gemini 分析並輸出 MP4")
+            if tag == "error":
+                self.status.configure(text=value, fg="#A73821")
+                return
+            self.output = value
+            self.bar.configure(mode="determinate", value=100)
+            self.status.configure(text=f"完成！已儲存至 {value}", fg=TEAL)
+            self.actions.pack(fill="x", pady=(10, 0))
+
+    def open_result(self, folder):
+        destination = self.output.parent if folder else self.output
+        try:
+            if os.name == "nt":
+                os.startfile(str(destination))
+            else:
+                webbrowser.open(destination.as_uri())
+        except OSError:
+            self.status.configure(text=f"請從檔案總管開啟 {destination}", fg="#A73821")
+
+    def close(self):
+        if self.busy:
+            messagebox.showinfo("影片處理中", "請等到影片輸出完成再關閉，避免重複傳送與計費。", parent=self.root)
+        else:
+            self.root.destroy()
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("video", type=Path, nargs="?")
-    parser.add_argument("--no-open", action="store_true", help="Do not launch a browser.")
-    args = parser.parse_args()
-    if not all(shutil.which(tool) for tool in ("ffmpeg", "ffprobe")):
-        raise SystemExit("Please install FFmpeg and FFprobe on PATH, then reopen your terminal.")
-    path = args.video
-    if not path:
-        import tkinter as tk
-        from tkinter import filedialog
-        ui = tk.Tk()
-        ui.withdraw()
-        chosen = filedialog.askopenfilename(title="選擇本機影片 · ASTRA Face Lab",
-                                            filetypes=[("Video", "*.mp4 *.mov *.mkv *.webm *.avi"), ("All", "*")])
-        ui.destroy()
-        if not chosen:
-            return
-        path = Path(chosen)
-    path = path.resolve(strict=True)
-    if not path.is_file():
-        raise SystemExit("Please select one local video file.")
-    env = ROOT / ".venv"
-    python = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    if not python.exists():
-        print("Setting up the local Python environment...", flush=True)
-        venv.create(env, with_pip=True)
-    if subprocess.run([str(python), "-c", "import cv2, numpy"], stderr=subprocess.DEVNULL).returncode:
-        subprocess.run([str(python), "-m", "pip", "install", "-r", str(ROOT/"requirements.txt")], check=True)
-    out = path.parent / ("ASTRA-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f"))
-    out.mkdir()
-    print(f"Local analysis of the whole video. Output: {out}", flush=True)
-    subprocess.run([str(python), str(ROOT/"scripts"/"face_lab.py"), str(path), "--out", str(out)], check=True)
-    if not args.no_open:
-        webbrowser.open((out/"dashboard.html").as_uri())
+    if os.name == "nt":
+        # Set only in the standalone GUI process. Avoid flashing a console for every FFmpeg call.
+        class QuietProcess(subprocess.Popen):
+            def __init__(self, *args, **kwargs):
+                kwargs["creationflags"] = kwargs.get("creationflags", 0) | subprocess.CREATE_NO_WINDOW
+                # FFmpeg and FFprobe have no use for the application's credentials.
+                env = dict(kwargs.get("env") or os.environ)
+                for variable in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
+                    env.pop(variable, None)
+                kwargs["env"] = env
+                super().__init__(*args, **kwargs)
+        subprocess.Popen = QuietProcess
+    root = tk.Tk()
+    app = App(root, sys.argv[1] if len(sys.argv) == 2 else None)
+    if len(sys.argv) > 2:
+        app.select(None)
+    root.mainloop()
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except (OSError, subprocess.CalledProcessError) as exc:
-        sys.exit(f"Setup or analysis failed: {exc}")
+    main()
