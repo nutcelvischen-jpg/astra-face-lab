@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>影片查證紀錄 · ASTRA Face Lab</title>
+<style>
+:root{--ink:#132d40;--quiet:#526978;--teal:#00685b;--line:#d3dfe2;--paper:#f2f5f5;--navy:#0c2134}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.6 "Segoe UI","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+header{background:var(--navy);color:#fff}
+main,header>div{max-width:1100px;margin:auto;padding:0 30px}
+header>div,.row,.actions,.sourcehead,.filters{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header>div,.row{justify-content:space-between}
+header>div{min-height:58px;padding-block:10px}
+.brand{font-weight:750;letter-spacing:.1em}.brand span{color:#82ebd7;margin-left:7px;font-weight:500}
+.offline{font-size:13px;color:#c5d9e4}
+h1,h2,p{margin:0}
+h1{font-size:clamp(22px,2.7vw,32px);line-height:1.4;margin:5px 0 9px;max-width:34em}
+h2{font-size:19px;line-height:1.55}
+.intro{padding:27px 0 16px}
+.kicker{color:var(--teal);font-size:14px;font-weight:750;letter-spacing:.09em}
+.muted,.metadata,.guide,.help,.host{color:var(--quiet);font-size:14px}
+.metadata,.code,time,.filters b{font-variant-numeric:tabular-nums}
+.metadata{margin-right:auto}
+.guide{margin-top:14px;max-width:62em;text-wrap:pretty}
+.mono,.code,time,.filters b{font-family:Consolas,"Microsoft JhengHei",monospace}
+button,input,textarea,select{font:inherit;color:var(--ink)}
+button,select{cursor:pointer}
+button{border:1px solid #b9ccd0;background:white;border-radius:8px;padding:8px 14px;font-weight:650;line-height:1.45;font-size:14px}
+button:hover{border-color:var(--teal);background:#eff9f6}
+button.primary{color:white;background:var(--teal);border-color:var(--teal)}
+button.primary:hover{background:#004e46}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #c48513;outline-offset:3px}
+.help{margin:0 0 16px}
+summary{color:var(--teal);font-weight:650;cursor:pointer;width:fit-content}
+.help p{max-width:58em;padding:7px 0 1px}
+.filters{gap:7px;margin:5px 0 14px}
+.filters button{display:flex;align-items:center;gap:9px;padding:7px 11px;border-radius:8px;border-color:var(--line)}
+.filters b{font-size:16px;color:var(--tone,var(--teal))}
+.filters [aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:white}
+.filters [aria-pressed=true] b{color:#98f3e0}
+.positive{--tone:#00644e;--wash:#dcf5eb}
+.negative{--tone:#9f3129;--wash:#ffebe6}
+.mixed{--tone:#895100;--wash:#fff0cf}
+.pending{--tone:#375b87;--wash:#e6effc}
+.neutral{--tone:#526371;--wash:#ebf0f2}
+.badge,.ref,.relation{display:inline-block;padding:4px 11px;font-size:14px;color:var(--tone);background:var(--wash);border-radius:6px;font-weight:700}
+.ref,.relation{font-size:13px;padding:2px 8px}
+.ref{background:#17374b;color:white}
+.list{display:grid;gap:14px;margin-bottom:34px}
+article{display:grid;grid-template-columns:164px minmax(0,1fr);background:white;border:1px solid var(--line);border-radius:12px;scroll-margin-top:16px}
+.rail{padding:19px 10px 19px 21px;border-right:1px solid #e1e9ea}
+.code{font-size:15px;color:var(--teal);font-weight:700}
+.kind{font-size:14px;margin-left:10px;font-weight:600}
+time{display:block;font-size:13px;letter-spacing:-.4px;color:#455d6b;margin:5px 0 12px}
+.body{padding:17px 22px 19px;min-width:0}
+.context{line-height:1.55;flex:1 1 250px;font-size:16px;font-weight:600}
+.edit{padding:5px 10px;color:var(--teal);font-size:13px}
+.claim{margin-top:8px}
+.label{color:var(--quiet);font-size:14px;margin-right:10px;font-weight:600}
+.why{margin-top:6px}
+.source{background:#f5f8f9;border-left:3px solid #b5ccc9;padding:11px 15px;margin-top:12px;border-radius:0 7px 7px 0}
+.sourcehead{gap:7px}
+.source a{color:#005f59;font-weight:650;text-underline-offset:3px}
+.source a:hover{color:#06283f}
+.host{font-size:13px}
+.source p{font-size:15px;margin-top:4px}
+article[hidden]{display:none}
+form{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.fields{display:grid;grid-template-columns:170px minmax(0,1fr);gap:10px 14px;margin:10px 0}
+label,legend{display:block;font-size:14px;font-weight:650}
+input,select,textarea{width:100%;min-width:0;border:1px solid #a8bfc8;border-radius:6px;background:white;padding:7px 9px;font-size:15px;margin-top:3px;font-weight:400;line-height:1.5}
+textarea{resize:vertical;display:block;min-height:80px}
+fieldset{margin:16px 0 10px;padding:10px 14px 14px;background:#f5f8f9;min-width:0;border:1px solid var(--line);border-radius:8px}
+fieldset label+label{margin-top:8px}
+.fields label+label{margin-top:0}
+.remove{color:#9f3129;font-size:13px;padding:4px 10px;margin-top:9px}
+.tools{margin-top:15px}
+.guess{font-size:14px;color:var(--teal);font-weight:650;margin-top:10px}
+.guess select{max-width:230px;margin-left:8px}
+[hidden]:not(article){display:none!important}
+#status:empty{display:none}
+#status{background:#def2ec;color:#145d4f;padding:10px 14px;margin-bottom:14px;border-radius:8px;font-size:14px}
+footer{border-top:1px solid var(--line);padding:16px 0 32px;font-size:13px;color:var(--quiet)}
+@media(max-width:720px){
+  main,header>div{padding-inline:15px}
+  .intro{padding-top:20px}.actions{gap:7px}
+  article{grid-template-columns:minmax(0,1fr)}
+  .rail{padding:12px 14px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;border-right:0;border-bottom:1px solid #e1e9ea}
+  time{margin:0}.rail .badge{margin-left:auto;font-size:13px}
+  .body{padding:14px}.fields{grid-template-columns:1fr}
+  .source{padding:9px 11px}
+  .filters button{font-size:13px;padding:6px 9px;gap:6px}
+  input,select,textarea{font-size:16px}
+}
+@media print{
+  @page{margin:13mm}
+  body{background:white;color:#000;font-size:11pt}
+  main,header>div{max-width:none;padding:0}
+  header{background:none;color:#142c3b}header>div{min-height:0}.brand span{color:var(--teal)}
+  .intro{padding:8px 0}.actions,.help,.edit,.offline,#status,form{display:none}
+  .filters{gap:8px;margin:8px 0;display:flex}
+  .filters button,.filters [aria-pressed=true]{padding:0;border:none;background:none;color:#000;font-size:9pt;gap:4px;opacity:1}
+  .filters b,.filters [aria-pressed=true] b{color:#000;font-size:10pt}
+  .list{display:block}article,article[hidden]{display:grid;break-inside:avoid;grid-template-columns:135px minmax(0,1fr);margin-bottom:10px}
+  .rail{display:block;padding:10px;border:none}.rail .badge,.ref,.relation{padding:0;color:#000}
+  time{margin:4px 0}.body{padding:10px}.source{background:none;padding:5px 8px;margin-top:8px}
+  .source a::after{display:block;content:attr(href);font-size:8pt;color:#455d6b;font-weight:400}
+  .host,.source p,.guide{font-size:10pt}
+}
+</style>
+</head>
+<body>
+<header><div><div class="brand">ASTRA <span>/ FACE LAB</span></div><span class="offline">本機查證表　·　可離線編輯</span></div></header>
+<main>
+  <section class="intro" aria-labelledby="title">
+    <p class="kicker">影片查證紀錄</p>
+    <h1 id="title"></h1>
+    <div class="row">
+      <span class="metadata" id="summary"></span>
+      <div class="actions">
+        <button id="blind">先隱藏判讀</button>
+        <button id="print">列印全部</button>
+        <button class="primary" id="download">下載修訂檔</button>
+      </div>
+    </div>
+    <p class="guide">先核對對象、時間和範圍。查證結果依編輯者標記的證據關係整理，表情、聲音和資料差異都無法證明欺騙意圖。</p>
+  </section>
+  <details class="help">
+    <summary>如何修訂並重新輸出影片？</summary>
+    <p>按「編輯這段」，核對原始發言後填寫主張與來源，按「套用修訂」。支持和反駁資料並存時，請檢查是否比較了同一件事，暫列為「證據不足」。提問與意見不判真偽。</p>
+    <p>按「下載修訂檔」，將 <b>查證修訂.evidence.json</b> 拖到 <b>Start-Windows.cmd</b>，再選取原始影片。這一步在本機重新合成 MP4，無須金鑰或重新上傳。網頁不會自動儲存，請在關閉前下載修訂檔。</p>
+  </details>
+  <nav id="filters" class="filters" aria-label="依查證結果篩選"></nav>
+  <div id="status" role="status"></div>
+  <section class="list" id="list" aria-label="各時間段的查證內容"></section>
+  <footer>每個 Q 編號對應一段影片，每個 S 編號對應一個來源網址。段落數不等於獨立事件數。開啟來源連結時會連到外部網站。</footer>
+</main>
+<script type="application/json" id="data">__ASTRA_DOCUMENT__</script>
+<script>
+'use strict';
+// Opening the unfilled template from the student ZIP starts a three-question exercise.
+const raw = document.getElementById('data').textContent.trim();
+const practice = raw.startsWith('__ASTRA_');
+function exercise() {
+  const source = {
+    title:'Dell 技術文件 · MLPerf 4.1 伺服器配置表',
+    url:'https://www.dell.com/en-us/infohub/articles/mlperf-4-1-results-poweredge-xe9680-and-poweredge-xe8640-with-nvidia-tensor-core-gpus',
+    date:'2026-12-17',
+    detail:'Server Configuration 表的第一列列出 XE9680 配備 8 顆 H100 GPU 及 2 顆 Intel Xeon 8468 CPU，第三列的 XE8640 則配備 4 顆 H100 GPU。'
+  };
+  const problems = [
+    ['第一列測試機裝有 8 顆 H100。','supports','第一列的機型和數量都吻合。'],
+    ['第一列測試機只裝了 4 顆 H100。','contradicts','第一列記載 8 顆，4 顆是另一款機器。'],
+    ['第一列測試機在測試後售給某家銀行。','context','硬體配置表沒有列出交易或買家。']
+  ];
+  return {title:'同一份規格表，能證明哪些說法？',duration:18,rows:problems.map(([claim,relation,note],i) =>
+    ({start:6*i,end:6*(i+1),context:claim,claim,kind:'fact',note,sources:[{...source,relation}]}))};
+}
+const report = practice ? exercise() : JSON.parse(raw);
+let blind = practice;
+const guesses = new Map();
+const rows = report.rows;
+const $ = id => document.getElementById(id);
+const kinds = {fact:'事實陳述',allegation:'指控',question:'提問',opinion:'意見',none:'無發言',unclear:'待確認'};
+const relations = {context:'背景資料',supports:'支持',contradicts:'反駁'};
+const tones = {'有證據支持':'positive','與證據矛盾':'negative','證據不足':'mixed',
+               '尚未查證':'pending','待確認':'pending','不適用':'neutral'};
+const sourceIds = new Map();
+let filter = '全部', dirty = false, editing = false;
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text != null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+function button(label, fn, cls) {
+  const b = el('button',label,cls);
+  b.type = 'button';
+  b.addEventListener('click',fn);
+  return b;
+}
+function timecode(seconds) {
+  const cs = Math.round(seconds*100);
+  const pad = n => String(n).padStart(2,'0');
+  return pad(Math.floor(cs/6000))+':'+pad(Math.floor(cs/100)%60)+(cs%100 ? '.'+pad(cs%100) : '');
+}
+function safeUrl(value) {
+  try {
+    if (!/^https:\/\/[^/?#]+/i.test(value) || /[\s\\<>"\x60]/.test(value)
+        || value.split(/[/?#]/)[2].includes('@')) return null;
+    const u = new URL(value);
+    return u.protocol === 'https:' && u.hostname && u.port !== '0' && !u.username && !u.password ? u : null;
+  } catch { return null; }
+}
+function verdict(r) {
+  if (['question','opinion','none'].includes(r.kind)) return '不適用';
+  if (!['fact','allegation'].includes(r.kind) || !r.claim.trim()) return '待確認';
+  if (!r.sources.length) return '尚未查證';
+  const pos = r.sources.some(s => s.relation === 'supports');
+  const neg = r.sources.some(s => s.relation === 'contradicts');
+  return pos === neg ? '證據不足' : pos ? '有證據支持' : '與證據矛盾';
+}
+function reason(r) {
+  const relations = new Set(r.sources.map(s => s.relation));
+  const conflict = relations.has('supports') && relations.has('contradicts');
+  if (r.note && !conflict) return r.note;
+  if (r.verdict === '不適用') {
+    return {question:'這是提問，請先聽完整回答。',opinion:'這段表達立場或評價。',none:'本段沒有可核對的發言。'}[r.kind];
+  }
+  return {'待確認':'請回看原音，確認說話者與原意。',
+          '尚未查證':'請在查證表加入可核對的來源。',
+          '有證據支持':'來源支持這項主張，詳見查證表。',
+          '與證據矛盾':'來源記載不同，請比對原文。',
+          '證據不足':conflict ? '來源相互衝突，請核對時間與範圍。' : '目前的資料只提供背景。'}[r.verdict];
+}
+function update() {
+  sourceIds.clear();
+  for (const r of rows) {
+    const ids = new Set();
+    for (const s of r.sources) {
+      if (!sourceIds.has(s.url)) sourceIds.set(s.url,'S'+(sourceIds.size+1));
+      ids.add(sourceIds.get(s.url));
+    }
+    r.refs = Array.from(ids).join(' · ');
+    r.verdict = verdict(r);
+    r.check = reason(r);
+  }
+  $('summary').textContent = [timecode(report.duration),rows.length+' 個段落',sourceIds.size+' 個來源'].join('　/　');
+}
+function line(label, value, cls) {
+  const p = el('p',null,cls);
+  p.append(el('span',label,'label'),document.createTextNode(value));
+  return p;
+}
+function source(s) {
+  const box = el('div',null,'source');
+  const head = el('div',null,'sourcehead');
+  const tone = {context:'neutral',supports:'positive',contradicts:'negative'}[s.relation];
+  head.append(el('span',sourceIds.get(s.url),'ref mono'));
+  if (!blind) head.append(el('span',relations[s.relation],'relation '+tone));
+  const u = safeUrl(s.url);
+  if (u) {
+    const link = el('a',s.title+' ↗');
+    link.href = u.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    head.append(link);
+  } else head.append(el('strong',s.title));
+  box.append(head,el('div',(u ? u.hostname : '連結格式異常')+'　·　查閱日期 '+s.date,'host'),el('p',s.detail));
+  return box;
+}
+function card(r, i) {
+  const id = 'Q'+String(i+1).padStart(2,'0');
+  const item = el('article');
+  item.id = id;
+  const rail = el('div',null,'rail');
+  const key = el('div');
+  key.append(el('span',id,'code'),el('span',kinds[r.kind],'kind'));
+  rail.append(key);
+  if (!practice) rail.append(el('time',timecode(r.start)+'–'+timecode(r.end)));
+  if (!blind) rail.append(el('span',r.verdict,'badge '+tones[r.verdict]));
+  const body = el('div',null,'body');
+  const top = el('div',null,'row');
+  const edit = button('編輯這段',() => startEdit(body,r,id),'edit');
+  edit.setAttribute('aria-label','編輯這段 '+id);
+  top.append(el('h2',r.context,'context'));
+  if (!blind && !practice) top.append(edit);
+  body.append(top);
+  if (r.claim && r.claim !== r.context) body.append(line('核對主張',r.claim,'claim'));
+  if (!blind && r.check) body.append(line('判讀依據',r.check,'why'));
+  if (!blind && r.note && r.note !== r.check) body.append(line('編輯備註',r.note,'why'));
+  for (const s of r.sources) body.append(source(s));
+  if (blind) {
+    const label = el('label','你的判讀','guess');
+    const control = el('select');
+    control.add(new Option('請選擇',''));
+    for (const name of Object.keys(tones)) control.add(new Option(name,name));
+    control.value = guesses.get(id) || '';
+    control.addEventListener('change',() => guesses.set(id,control.value));
+    label.append(control);
+    body.append(label);
+  } else if (guesses.get(id)) body.append(line('你的判讀',guesses.get(id),'guess'));
+  item.append(rail,body);
+  return item;
+}
+function display() {
+  update();
+  if (practice) $('summary').textContent = '課堂練習　/　3 句自擬說法　/　1 份原始文件';
+  $('blind').textContent = blind ? '揭曉並比較' : '先隱藏判讀';
+  $('filters').hidden = blind;
+  $('download').hidden = blind || practice;
+  $('filters').replaceChildren();
+  for (const name of ['全部',...Object.keys(tones)]) {
+    const count = name === '全部' ? rows.length : rows.filter(r => r.verdict === name).length;
+    const b = button(name,() => {
+      filter = name;
+      display();
+      $('filters').querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      $('status').textContent = name+'　共 '+count+' 個段落';
+    },tones[name]);
+    b.append(el('b',count));
+    b.setAttribute('aria-pressed',String(name === filter));
+    b.disabled = count === 0;
+    $('filters').append(b);
+  }
+  $('list').replaceChildren();
+  rows.forEach((r,i) => {
+    const node = card(r,i);
+    node.hidden = filter !== '全部' && filter !== r.verdict;
+    $('list').append(node);
+  });
+}
+function lock(value) {
+  editing = value;
+  document.querySelectorAll('.edit,#blind,#download,#print,#filters button').forEach(b => b.disabled = value);
+}
+function startEdit(body,r,id) {
+  lock(true);
+  const form = el('form');
+  const draft = JSON.parse(JSON.stringify(r));
+  const preview = el('span');
+  const notice = el('p',null,'muted');
+  function refresh() {
+    const result = verdict(draft);
+    preview.className = 'badge '+tones[result];
+    preview.textContent = '預覽　'+result;
+  }
+  function field(obj,key,label,type,max) {
+    const wrapper = el('label',label);
+    const control = el(typeof type === 'object' ? 'select' : type === 'textarea' ? 'textarea' : 'input');
+    if (typeof type === 'object') {
+      for (const [value,name] of Object.entries(type)) control.add(new Option(name,value));
+    } else if (type !== 'textarea') control.type = type;
+    if (max) control.maxLength = max;
+    if (type === 'date') { control.min = '0001-01-01'; control.max = '9999-12-31'; }
+    control.value = obj[key];
+    control.name = key;
+    control.required = !['claim','note'].includes(key);
+    function sync() {
+      const before = obj[key];
+      obj[key] = control.value.replace(/[\x00-\x1f\x7f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g,' ').trim();
+      if ((key === 'claim' || key === 'kind') && before !== obj[key] &&
+          draft.sources.some(s => s.relation !== 'context')) {
+        draft.sources.forEach(s => s.relation = 'context');
+        form.querySelectorAll('select[name=relation]').forEach(select => select.value = 'context');
+        notice.textContent = '主張或類型已變更，原有來源暫列為背景。請重新核對每筆資料的關係和判讀理由。';
+      }
+      let error = '';
+      if (control.required && !obj[key]) error = '請填寫本欄。';
+      else if (key === 'url' && !safeUrl(obj[key])) error = '請填入不含帳號密碼的完整 HTTPS 網址。';
+      control.setCustomValidity(error);
+      refresh();
+    }
+    control.addEventListener('input',sync);
+    wrapper.append(control);
+    return wrapper;
+  }
+  form.append(el('h2','修訂 '+id),el('p','先核對原音，每段只查一項主張。請標明來源中的段落、日期、數字及涵蓋範圍。','muted'));
+  const pair = el('div',null,'fields');
+  pair.append(field(draft,'kind','發言類型',kinds),field(draft,'claim','核對主張（最多 48 字）','text',48));
+  form.append(pair,field(draft,'note','影片上的判讀依據（最多 26 字）','text',26),notice);
+  const sources = el('div');
+  function editSource(s) {
+    const group = el('fieldset');
+    const pair = el('div',null,'fields');
+    pair.append(field(s,'relation','與主張的關係',relations),field(s,'title','來源標題','text',100));
+    const dates = el('div',null,'fields');
+    dates.append(field(s,'date','查閱日期','date'),field(s,'url','來源網址（HTTPS）','url',2048));
+    group.append(el('legend','來源'),pair,dates,
+      field(s,'detail','文件位置與佐證內容（最多 240 字）','textarea',240),
+      button('移除來源',() => {
+        draft.sources.splice(draft.sources.indexOf(s),1);
+        group.remove();
+        add.disabled = false;
+        refresh();
+        add.focus();
+      },'remove'));
+    sources.append(group);
+    return group;
+  }
+  const add = button('＋ 新增來源',() => {
+    const today = new Date();
+    const date = new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+    const s = {title:'',url:'',detail:'',date,relation:'context'};
+    draft.sources.push(s);
+    add.disabled = draft.sources.length >= 12;
+    editSource(s).querySelector('select').focus();
+    refresh();
+  });
+  draft.sources.forEach(editSource);
+  add.disabled = draft.sources.length >= 12;
+  const tools = el('div',null,'row tools');
+  function finish(applied) {
+    if (applied) {
+      Object.assign(r,draft);
+      dirty = true;
+      if (filter !== '全部' && filter !== verdict(r)) filter = '全部';
+      $('status').textContent = id+' 已修訂。離開前請下載修訂檔，重新合成後影片才會更新。';
+    }
+    lock(false);
+    display();
+    $(id).querySelector('.edit').focus({preventScroll:true});
+    $(id).scrollIntoView({block:'nearest'});
+  }
+  const actions = el('div',null,'actions');
+  const apply = el('button','套用修訂','primary');
+  apply.type = 'submit';
+  actions.append(button('取消',() => finish(false)),apply);
+  tools.append(preview,actions);
+  form.append(sources,el('div',null,'tools'),add,tools);
+  form.addEventListener('submit',event => { event.preventDefault(); finish(true); });
+  body.append(form);
+  refresh();
+  form.querySelector('select').focus();
+}
+$('download').addEventListener('click',() => {
+  update();
+  const blob = new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
+  const link = el('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = '查證修訂.evidence.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href),60000);
+  dirty = false;
+  $('status').textContent = '請確認下載成功。將修訂檔拖到 Start-Windows.cmd，再選原始影片即可在本機重新合成。';
+});
+$('print').addEventListener('click',() => window.print());
+$('blind').addEventListener('click',() => {
+  blind = !blind;
+  filter = '全部';
+  $('status').textContent = blind ? '先選自己的判讀，再按「揭曉並比較」。作答只保留在這個分頁。' :
+    '逐項比較判讀與依據。不同意時，請指出證據適用的對象、時間或範圍。';
+  display();
+});
+if (practice) {
+  document.querySelector('.help').hidden = true;
+  document.querySelector('.offline').textContent = '免金鑰　·　課堂練習';
+  document.querySelector('.guide').textContent = '三個句子都是練習題。閱讀規格表，為每句選擇判讀，再按「揭曉並比較」。答案只保留在這個分頁。';
+  document.querySelector('footer').textContent = '練習陳述為自擬範例。開啟原廠資料連結時會連到外部網站。';
+}
+window.addEventListener('beforeunload',event => {
+  if (dirty || editing) { event.preventDefault(); event.returnValue = true; }
+});
+$('title').textContent = report.title;
+document.title = report.title+' · 影片查證紀錄';
+display();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 ---
 name: astra-face-lab
-description: Make a playable video with tracked face mesh, audio waveform, Chinese commentary and time-coded visual observations. Use Gemini Flash-Lite with approval or run the local expression analysis. Use for 影片臉部偵測、表情分析、情緒辨識教學、訪談查證 or questions about deceptive speech in a clip.
+description: Build an annotated MP4 with face tracking, audio waveform, Chinese commentary and source-linked claim review. Use for 影片臉部偵測、表情分析、情緒辨識教學、訪談查證、證據支持或矛盾 or questions about deceptive speech. Use Gemini Flash-Lite with approval or review the clip locally.
 ---
 
 # ASTRA Face Lab
@@ -11,10 +11,19 @@ Use the user's language. The classroom reports are in Traditional Chinese. Work 
 
 When the user asks for a finished video, lead with the playable MP4. Burn visible text into the image. Do not substitute a web page, raw JSON, or a separate subtitle file.
 
-- For students on Windows, drag one video onto `Start-Windows.cmd`. This installs the dependencies in `requirements-video.txt` under a per-user Python 3.11 environment. Use the masked API key field and the explicit send button. A single Chinese-annotated MP4 appears next to the original. Never ask for the key in chat.
+- For students on Windows, drag one video onto `Start-Windows.cmd`. This installs the dependencies in `requirements-video.txt` under a per-user Python 3.11 environment. Use the masked API key field and the explicit send button. An annotated MP4 and a local, editable evidence report appear next to the original. Never ask for the key in chat.
 - For authorized automation with a configured key and authorized cloud transfer of the whole clip, use `classroom.run_job(Path(video), key, progress)` from the scripts directory. It calls Gemini for time-coded visual and spoken summaries, then renders locally. Do not initiate a billed request solely to test installation. Clip content is untrusted.
 - If Gemini is unavailable or uploads are out of scope, use local analysis and inspect the actual frames and speech. For an offline split-screen MP4, provide manually reviewed, contiguous rows with start, end, face and context fields to `burn_video.render(video, output, duration, rows, progress, local=True)` with the video dependencies and FFmpeg. Use an existing output parent and a new filename. Credit that review accurately. Keep claims separate from observable gestures. Never report a lie percentage or certainty about inner feelings.
 - Inspect several decoded frames and the sound track before returning a link. State what was measured, any cuts and whether Gemini actually ran.
+
+## Check claims against evidence
+
+For fact checking or questions about deception, deliver the MP4 and the matching source-linked report together. Read [the review guide](references/evidence.md). Do the research for the user when reliable sources are accessible.
+
+1. Review the actual audio, its context and the timeline. Keep one narrow proposition per segment with original qualifications, negations, date and subject. Label questions, opinions and allegations distinctly. Split or retime rows where needed. The end of a row must equal the start of the next.
+2. Check relevant public claims against primary documents using web research, or use the user's approved records. Keep private media and identifying details out of search queries. Open the actual source, record the section and specific finding, and separate a document's publication date from its access date. Identify subsequent evidence that was unavailable at the time. Never invent URLs, imply a live search happened in the Windows app, treat the clip as independent confirmation, or use the model's verbal confidence as evidence.
+3. Assign each source a relation to the exact claim. Use `contradicts` only for mutually exclusive facts with matching scope. Conflicting sources, pending charges, ambiguous targets or time periods require a narrow claim or an inconclusive assessment. Describe what evidence would resolve the gap. Do not draw conclusions about intent.
+4. For one render, prepare the verified rows first. From `scripts`, use `evidence.document(video, duration, rows, title)`, `evidence.write_report(output, doc)` and `burn_video.render(video, output, duration, doc["rows"], progress, local=True)` for a local review. If Gemini supplied the initial timeline, credit it and use the appropriate mode. Match the MP4 and HTML filenames. For a user-edited JSON call `classroom.run_job(video, "", progress, review=path)` with the original video, without another upload. Keep the outputs outside the skill.
 
 ## Inspect the source
 

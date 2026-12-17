@@ -12,6 +12,7 @@ import webbrowser
 
 from burn_video import check_tools, render
 from gemini_timeline import analyze, MODEL
+from evidence import document, read_review, report_path, write_report
 from video_tools import ensure_tools
 
 INK, TEAL, MUTED, PAPER = "#11283A", "#006C61", "#536876", "#F4F7F6"
@@ -19,20 +20,20 @@ FONT = "Microsoft JhengHei UI" if os.name == "nt" else "TkDefaultFont"
 KEY_URL = "https://aistudio.google.com/api-keys"
 
 
-def next_output(video):
-    stem = video.stem[:100] + "_中文分析"
+def next_output(video, reviewed=False):
+    stem = video.stem[:100] + ("_查證修訂" if reviewed else "_中文分析")
     output = video.with_name(stem + ".mp4")
     number = 2
-    while output.exists():
+    while output.exists() or report_path(output).exists():
         output = video.with_name(f"{stem}_{number}.mp4")
         number += 1
     return output
 
 
-def run_job(video, key, progress):
+def run_job(video, key, progress, review=None):
     if not video.is_file():
         raise ValueError("找不到原始影片，請重新選擇。")
-    if not key or not key.isascii() or not key.isprintable() or " " in key:
+    if review is None and (not key or not key.isascii() or not key.isprintable() or " " in key):
         raise ValueError("請輸入有效的 Gemini API 金鑰。")
     # Detect a read-only destination before any billable requests.
     try:
@@ -40,12 +41,20 @@ def run_job(video, key, progress):
             pass
     except OSError:
         raise ValueError("影片所在資料夾無法寫入。請先把影片複製到可寫入的資料夾。") from None
+    if review is not None:
+        progress("正在核對原片指紋與修訂資料…")
+        doc = read_review(review, video)
     progress("正在檢查影片處理工具…")
     ensure_tools(progress)
     check_tools()
-    duration, rows = analyze(video, key, progress)
+    if review is None:
+        duration, rows = analyze(video, key, progress)
+        doc = document(video, duration, rows)
+    output = next_output(video, review is not None)
+    # Preserve the classroom work even if video encoding is interrupted.
+    write_report(output, doc)
     progress("正在把中文分析印到影片上…")
-    return render(video, next_output(video), duration, rows, progress)
+    return render(video, output, doc["duration"], doc["rows"], progress, local=review is not None)
 
 
 def enable_drop(root, receive):
@@ -94,7 +103,7 @@ def enable_drop(root, receive):
 class App:
     def __init__(self, root, path=None):
         self.root = root
-        self.video = self.output = None
+        self.video = self.output = self.review = None
         self.busy = False
         self.events = queue.Queue()
         self.env_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
@@ -119,14 +128,15 @@ class App:
         body = tk.Frame(root, bg=PAPER, padx=24, pady=17)
         body.pack(fill="both", expand=True)
         text(body, "選一支影片，輸出含中文分析的 MP4", 15, bold=True).pack(fill="x")
-        text(body, "保留原音。表情動作和內容摘要會直接出現在畫面上。", color=MUTED).pack(fill="x", pady=(3, 13))
+        text(body, "保留原音，顯示表情動作、發言與查證狀態。另附可編輯的查證表。", color=MUTED).pack(fill="x", pady=(3, 13))
         panel = tk.Frame(body, bg="white", padx=12, pady=12, highlightthickness=1, highlightbackground="#B1C9C5")
         panel.pack(fill="x")
         self.pick = button(panel, "選擇影片", self.choose, "#DDF3ED")
         self.pick.pack(side="right", padx=(10, 0))
         self.filename = text(panel, "請選擇影片", 11, bold=True)
         self.filename.pack(fill="x")
-        text(panel, "成品存放在原片旁，檔名加上「_中文分析」", 9, MUTED).pack(fill="x")
+        self.mode = text(panel, "成品存放在原片旁。查證關係由使用者核對來源後標記。", 9, MUTED)
+        self.mode.pack(fill="x")
 
         keyrow = tk.Frame(body, bg=PAPER)
         keyrow.pack(fill="x", pady=(13, 3))
@@ -142,8 +152,12 @@ class App:
         text(body, "限年滿 18 歲且有權上傳者。按下分析後，壓縮影音會送往 Google，可能計費。", 10).pack(fill="x")
         text(body, "免費 API 請勿傳送個資或機密。首次下載 MediaPipe 臉部模型約 3.6 MB。", 9, MUTED).pack(fill="x")
         text(body, "Windows x64 缺少 FFmpeg 時，程式會自動下載約 120 MB 的影音工具。", 9, MUTED).pack(fill="x")
-        self.start = button(body, "用 Gemini 分析並輸出 MP4", self.submit, TEAL, "white")
-        self.start.pack(fill="x", pady=(14, 12), ipady=3)
+        run = tk.Frame(body, bg=PAPER)
+        run.pack(fill="x", pady=(14, 12))
+        self.revise = button(run, "載入查證修訂檔", self.load_review, "#DDF3ED")
+        self.revise.pack(side="right", padx=(8, 0), ipady=3)
+        self.start = button(run, "用 Gemini 分析並輸出 MP4", self.submit, TEAL, "white")
+        self.start.pack(fill="x", ipady=3)
         self.bar = ttk.Progressbar(body, mode="indeterminate", length=400)
         self.bar.pack(fill="x")
         self.status = text(body, "選好影片並輸入金鑰後即可開始。", 10, MUTED, wraplength=555)
@@ -151,6 +165,7 @@ class App:
         self.actions = tk.Frame(body, bg=PAPER)
         button(self.actions, "播放 MP4", lambda: self.open_result(False), TEAL, "white").pack(side="left")
         button(self.actions, "開啟資料夾", lambda: self.open_result(True)).pack(side="left", padx=8)
+        button(self.actions, "開啟查證表", lambda: self.open_result(False, True)).pack(side="left")
         self.drop_handler = None
         try:
             self.drop_handler = enable_drop(root, self.select)
@@ -163,9 +178,12 @@ class App:
             self.select(path)
 
     def choose(self):
-        path = filedialog.askopenfilename(parent=self.root, title="選擇影片",
+        path = filedialog.askopenfilename(parent=self.root, title="選擇原始影片",
                                           filetypes=[("影片", "*.mp4 *.mov *.mkv *.webm *.avi *.m4v *.mts"), ("全部", "*")])
         if path:
+            if Path(path).suffix.lower() == ".json":
+                self.status.configure(text="請選擇原始影片，修訂檔請從「載入查證修訂檔」開啟。", fg="#A73821")
+                return
             self.select(path)
 
     def select(self, path):
@@ -174,7 +192,11 @@ class App:
         if not path or not Path(path).is_file():
             self.status.configure(text="請一次選擇一支本機影片。", fg="#A73821")
             return
+        if Path(path).suffix.lower() == ".json":
+            self.load_review(Path(path))
+            return
         self.video = Path(path).resolve()
+        self.set_mode(None)
         self.output = None
         self.actions.pack_forget()
         name = self.video.name
@@ -184,35 +206,64 @@ class App:
         if not self.env_key:
             self.key.focus_set()
 
+    def set_mode(self, review):
+        self.review = review
+        self.key.configure(state="disabled" if review else "normal")
+        self.start.configure(text="在本機輸出查證版 MP4" if review else "用 Gemini 分析並輸出 MP4")
+        self.revise.configure(text="取消修訂" if review else "載入查證修訂檔")
+        self.mode.configure(text=("修訂檔　" + review.name[:30] + "　／　不傳送影片") if review else
+                            "成品存放在原片旁。查證關係由使用者核對來源後標記。")
+
+    def load_review(self, path=None):
+        if self.busy:
+            return
+        if path is None and self.review:
+            self.set_mode(None)
+            self.status.configure(text="已取消修訂，按 Gemini 分析將傳送影片。", fg=MUTED)
+            return
+        if path is None:
+            path = filedialog.askopenfilename(parent=self.root, title="選擇從查證表下載的修訂檔",
+                                              filetypes=[("查證修訂檔", "*.json")])
+        if not path:
+            return
+        if not self.video:
+            self.choose()
+        if self.video:
+            self.set_mode(Path(path))
+            self.status.configure(text="將使用已選原片和修訂檔在本機合成，免用金鑰。", fg=TEAL)
+
     def submit(self):
         if self.busy:
             return
         if not self.video:
             self.choose()
             return
-        key = self.key.get().strip() or self.env_key
-        if not key:
+        key = "" if self.review else self.key.get().strip() or self.env_key
+        if not self.review and not key:
             self.status.configure(text="請貼上 Gemini API 金鑰。影片尚未傳送。", fg="#A73821")
             self.key.focus_set()
             return
         self.busy = True
         self.actions.pack_forget()
-        for widget in (self.key, self.pick, self.start):
+        for widget in (self.key, self.pick, self.start, self.revise):
             widget.configure(state="disabled")
         self.start.configure(text="正在處理影片，請稍候…")
         self.status.configure(text="正在準備影片…", fg=TEAL)
         self.bar.configure(mode="indeterminate", value=0)
         self.bar.start(14)
-        threading.Thread(target=self.work, args=(self.video, key), daemon=True).start()
+        threading.Thread(target=self.work, args=(self.video, key, self.review), daemon=True).start()
         self.root.after(100, self.update_progress)
 
-    def work(self, video, key):
+    def work(self, video, key, review=None):
+        def redact(msg):
+            return str(msg).replace(key, "•••") if key else str(msg)
+
         def show(msg):
-            self.events.put(("progress", str(msg).replace(key, "•••")))
+            self.events.put(("progress", redact(msg)))
         try:
-            output = run_job(video, key, show)
+            output = run_job(video, key, show, review)
         except (ValueError, RuntimeError) as exc:
-            self.events.put(("error", str(exc).replace(key, "•••")[:260]))
+            self.events.put(("error", redact(exc)[:260]))
         except (OSError, subprocess.SubprocessError):
             self.events.put(("error", "無法處理影片。請確認檔案可播放、資料夾可寫入，且有足夠磁碟空間。"))
         except Exception:
@@ -232,9 +283,9 @@ class App:
                 continue
             self.busy = False
             self.bar.stop()
-            for widget in (self.key, self.pick, self.start):
+            for widget in (self.key, self.pick, self.start, self.revise):
                 widget.configure(state="normal")
-            self.start.configure(text="用 Gemini 分析並輸出 MP4")
+            self.set_mode(self.review)
             if tag == "error":
                 self.status.configure(text=value, fg="#A73821")
                 return
@@ -243,8 +294,10 @@ class App:
             self.status.configure(text=f"完成！已儲存至 {value}", fg=TEAL)
             self.actions.pack(fill="x", pady=(10, 0))
 
-    def open_result(self, folder):
+    def open_result(self, folder, report=False):
         destination = self.output.parent if folder else self.output
+        if report:
+            destination = report_path(self.output)
         try:
             if os.name == "nt":
                 os.startfile(str(destination))

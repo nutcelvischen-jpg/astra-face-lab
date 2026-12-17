@@ -204,11 +204,12 @@ class Dashboard:
         self.absent=cv.cvtColor(np.array(self.absent),cv.COLOR_RGB2BGR)
 
     def words(self,row):
-        token=tuple(row.get(k,'') for k in ('speaker','face','context','caption','check','tag'))
+        token=tuple(row.get(k,'') for k in ('speaker','face','context','caption','check','tag',
+                                            'kind','claim','verdict','refs','qid'))
         if token==self.last:
             return
         self.last=token
-        speaker,face,context,caption,check,tag=token
+        speaker,face,context,caption,check,tag,kind,claim,verdict,refs,qid=token
         if tag:
             top=Image.new('RGB',(625,60),'#05111e')
             text(ImageDraw.Draw(top),1,29,tag,26,ICE,'c',width=616)
@@ -216,8 +217,28 @@ class Dashboard:
         img=Image.fromarray(cv.cvtColor(self.background[487:693,995:1883],cv.COLOR_BGR2RGB))
         d=ImageDraw.Draw(img)
         text(d,122,33,face,30,WHITE,'c',width=742)
-        text(d,122,101,context,29,WHITE,'c',width=742)
-        text(d,122,169,check or '發言內容須另外核對，畫面人物可能在聆聽。',28,'#c0f4e3','c',width=742)
+        if verdict:
+            # The verdict applies only to the displayed proposition, never to the face.
+            label={'fact':'主張','allegation':'指控','question':'提問','opinion':'觀點',
+                   'none':'畫面','unclear':'發言'}[kind]
+            d.rounded_rectangle((21,81,102,123),7,fill='#393131')
+            text(d,61,101,label,23,GOLD,'c','mm')
+            subject=claim if claim and kind in ('fact','allegation') else context
+            text(d,122,101,subject,29,WHITE,'c',width=742)
+            shade,ink={'有證據支持':('#103f3b','#7af1c0'),'與證據矛盾':('#502830','#ff9892'),
+                       '證據不足':('#46351d','#ffd184')}.get(verdict,('#1d394f','#b3d8ec'))
+            d.rectangle((17,141,869,198),fill='#0f2538')
+            d.rounded_rectangle((21,148,181,190),7,fill=shade)
+            text(d,101,168,verdict,25,ink,'c','mm')
+            codes=refs.split(' · ') if refs else []
+            hint=' '.join(codes[:2])+(' +' if len(codes)>2 else '') or qid
+            text(d,199,169,check,26,WHITE,'c',width=555)
+            text(d,864,169,hint,22,ink,'bold','rm',width=98)
+            if not caption:
+                caption=context
+        else:
+            text(d,122,101,context,29,WHITE,'c',width=742)
+            text(d,122,169,check or '發言內容須另外核對，畫面人物可能在聆聽。',28,'#c0f4e3','c',width=742)
         self.info=cv.cvtColor(np.asarray(img),cv.COLOR_RGB2BGR)
         img=Image.new('RGBA',(LW,221))
         d=ImageDraw.Draw(img)

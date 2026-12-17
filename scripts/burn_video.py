@@ -35,9 +35,12 @@ def render(video: Path, output: Path, duration, rows, progress, local=False):
     if not rows or not math.isfinite(duration) or duration <= 0:
         raise ValueError("無法取得分析時間軸。")
     meta = probe(video)
+    actual = float(meta["format"]["duration"])
+    if duration > actual + .05:
+        raise ValueError("查證時間超出原片範圍。")
     has_audio = any(s["codec_type"]=="audio" for s in meta["streams"])
     ff = [os.environ.get("FFMPEG_EXE") or "ffmpeg","-v","error","-nostdin"]
-    source = ["-protocol_whitelist","file","-i",str(video)]
+    source = ["-protocol_whitelist","file","-t",str(duration),"-i",str(video)]
     with tempfile.TemporaryDirectory(dir=output.parent) as work:
         work=Path(work)
         signal=[]
@@ -46,7 +49,8 @@ def render(video: Path, output: Path, duration, rows, progress, local=False):
             sp.run(ff+source+["-map","0:a:0","-ac","1","-ar","16000","-af","aresample=async=1:first_pts=0",
                             "-f","s16le",str(wav)],check=True)
             signal=np.fromfile(wav,dtype="<i2")
-        ui=Dashboard(signal,duration,"本機影片分析" if local else "Gemini  /  影片分析",local)
+        title = "本機查證修訂" if local and rows[0].get("verdict") else "本機影片分析"
+        ui=Dashboard(signal,duration,title if local else "Gemini  /  影片分析",local)
         temp=work/"render.mp4"
         fps=24
         # Fixed canvas, no cropping of portrait footage. FFmpeg handles display rotation.
@@ -73,7 +77,7 @@ def render(video: Path, output: Path, duration, rows, progress, local=False):
                     row=dict(rows[pos])
                     if local:
                         row.setdefault("tag","臉部動作與聲音分析")
-                    row.setdefault("speaker","畫面觀察")
+                    row.setdefault("speaker","發言與畫面摘要" if row.get("verdict") else "畫面觀察")
                     pts=tracker.measure(frame,t)
                     out=ui.draw(frame,t,row,pts)
                     writer.stdin.write(memoryview(out))

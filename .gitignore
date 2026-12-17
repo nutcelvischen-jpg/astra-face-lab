@@ -28,4 +28,6 @@ report.md
 transcript*.txt
 *.srt
 windows.json
+*.evidence.json
+*.查證表.html
 .DS_Store

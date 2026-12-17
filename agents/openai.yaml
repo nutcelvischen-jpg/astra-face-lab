@@ -1,4 +1,4 @@
 interface:
   display_name: "ASTRA Face Lab"
-  short_description: "Review facial expressions and evidence in video"
-  default_prompt: "Use $astra-face-lab to analyse this clip and build a timeline of visible expressions and claims to check."
+  short_description: "製作含表情觀察、發言摘要與查證依據的 MP4"
+  default_prompt: "請用 $astra-face-lab 製作繁中分析 MP4 和查證表。逐段核對可查的公開說法，附上原始資料，區分有證據支持、與證據矛盾和證據不足。"
